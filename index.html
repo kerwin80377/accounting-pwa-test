@@ -50,6 +50,8 @@
       <p id="emptyText" class="empty">還沒有紀錄。先新增一筆，再關閉重開確認資料還在。</p>
       <div class="actions">
         <button id="exportButton" type="button">匯出 JSON</button>
+        <button id="importButton" type="button">匯入 JSON</button>
+        <input id="importInput" type="file" accept="application/json,.json" hidden>
         <button id="clearButton" class="danger" type="button">清除全部測試資料</button>
       </div>
     </section>
@@ -63,6 +65,8 @@
         <li>關閉後重開，確認紀錄還在。</li>
         <li>開飛航模式重開，再新增一筆。</li>
         <li>匯出 JSON，確認能儲存或分享檔案。</li>
+        <li>清除全部測試資料，確認清單變成 0 筆。</li>
+        <li>匯入剛才的 JSON，確認紀錄完整還原。</li>
       </ol>
     </section>
   </main>

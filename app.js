@@ -12,6 +12,8 @@ const message = document.querySelector("#message");
 const networkStatus = document.querySelector("#networkStatus");
 const storageStatus = document.querySelector("#storageStatus");
 const exportButton = document.querySelector("#exportButton");
+const importButton = document.querySelector("#importButton");
+const importInput = document.querySelector("#importInput");
 const clearButton = document.querySelector("#clearButton");
 
 let dbPromise;
@@ -51,6 +53,34 @@ const getAllEntries = () => runTransaction("readonly", (store) => store.getAll()
 const addEntry = (entry) => runTransaction("readwrite", (store) => store.add(entry));
 const deleteEntry = (id) => runTransaction("readwrite", (store) => store.delete(id));
 const clearEntries = () => runTransaction("readwrite", (store) => store.clear());
+
+async function importEntries(entries) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+
+    for (const entry of entries) {
+      store.put(entry);
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+function validateImportedEntry(entry) {
+  return entry
+    && typeof entry.id === "string"
+    && entry.id.length > 0
+    && typeof entry.title === "string"
+    && entry.title.trim().length > 0
+    && Number.isInteger(entry.amount)
+    && entry.amount > 0
+    && typeof entry.createdAt === "string"
+    && !Number.isNaN(Date.parse(entry.createdAt));
+}
 
 function formatMoney(amount) {
   return `NT$${amount.toLocaleString("zh-TW")}`;
@@ -158,6 +188,45 @@ exportButton.addEventListener("click", async () => {
   link.click();
   URL.revokeObjectURL(url);
   message.textContent = "已匯出 JSON。";
+});
+
+importButton.addEventListener("click", () => {
+  importInput.click();
+});
+
+importInput.addEventListener("change", async () => {
+  const [file] = importInput.files;
+  importInput.value = "";
+  if (!file) return;
+
+  try {
+    const payload = JSON.parse(await file.text());
+    if (!payload || !Array.isArray(payload.entries)) {
+      throw new Error("檔案裡沒有 entries 紀錄清單");
+    }
+
+    const entries = payload.entries
+      .filter(validateImportedEntry)
+      .map((entry) => ({
+        id: entry.id,
+        title: entry.title.trim(),
+        amount: entry.amount,
+        createdAt: new Date(entry.createdAt).toISOString(),
+      }));
+    const skipped = payload.entries.length - entries.length;
+
+    if (entries.length === 0) {
+      throw new Error("沒有可匯入的有效紀錄");
+    }
+
+    await importEntries(entries);
+    await render();
+    message.textContent = skipped > 0
+      ? `已匯入 ${entries.length} 筆，略過 ${skipped} 筆無效紀錄。`
+      : `已匯入 ${entries.length} 筆紀錄。`;
+  } catch (error) {
+    message.textContent = `JSON 匯入失敗：${error.message}`;
+  }
 });
 
 clearButton.addEventListener("click", async () => {
