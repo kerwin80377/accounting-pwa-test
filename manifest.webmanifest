@@ -1,0 +1,1 @@
+{"background_color":"#f3f7f6","description":"測試主畫面 PWA、IndexedDB、離線使用與 JSON 匯出","display":"standalone","icons":[{"purpose":"any maskable","sizes":"any","src":"./icons/icon.svg","type":"image/svg+xml"}],"lang":"zh-Hant","name":"記帳 PWA 測試","scope":"./","short_name":"PWA 測試","start_url":"./","theme_color":"#0f766e"}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PWA 測試">
+  <title>記帳 PWA 測試</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <p class="eyebrow">最小測試版</p>
+      <h1>記帳 PWA 測試</h1>
+      <p>資料只存在這支手機的 IndexedDB，不會上傳到 GitHub。</p>
+      <div class="status-row">
+        <span id="networkStatus" class="badge">檢查網路中</span>
+        <span id="storageStatus" class="badge badge-muted">檢查本機資料庫中</span>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="addTitle">
+      <h2 id="addTitle">新增測試紀錄</h2>
+      <form id="entryForm">
+        <label>
+          項目
+          <input id="titleInput" name="title" type="text" placeholder="例如：午餐" required maxlength="40" autocomplete="off">
+        </label>
+        <label>
+          金額（NT$）
+          <input id="amountInput" name="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="120" required>
+        </label>
+        <button class="primary" type="submit">存到手機</button>
+      </form>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="listTitle">
+      <div class="section-heading">
+        <h2 id="listTitle">已儲存紀錄</h2>
+        <span id="totalText" class="total">共 0 筆</span>
+      </div>
+      <ul id="entryList" class="entry-list"></ul>
+      <p id="emptyText" class="empty">還沒有紀錄。先新增一筆，再關閉重開確認資料還在。</p>
+      <div class="actions">
+        <button id="exportButton" type="button">匯出 JSON</button>
+        <button id="clearButton" class="danger" type="button">清除全部測試資料</button>
+      </div>
+    </section>
+
+    <section class="card checklist" aria-labelledby="checkTitle">
+      <h2 id="checkTitle">測試順序</h2>
+      <ol>
+        <li>用 Safari 開啟這個網址。</li>
+        <li>分享 → 加入主畫面。</li>
+        <li>從主畫面圖示開啟，再新增紀錄。</li>
+        <li>關閉後重開，確認紀錄還在。</li>
+        <li>開飛航模式重開，再新增一筆。</li>
+        <li>匯出 JSON，確認能儲存或分享檔案。</li>
+      </ol>
+    </section>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
