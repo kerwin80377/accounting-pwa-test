@@ -65,7 +65,6 @@
       </label>
       <div class="actions">
         <button id="driveConnectButton" class="primary" type="button">連接 Google Drive</button>
-        <button id="driveUploadButton" type="button">立即上傳備份</button>
         <button id="driveRestoreButton" type="button">從 Drive 還原</button>
         <button id="driveDisconnectButton" type="button">中斷連接</button>
       </div>
@@ -85,6 +84,7 @@
         <li>匯入剛才的 JSON，確認紀錄完整還原。</li>
         <li>填 OAuth Client ID，連接 Google Drive，確認指定資料夾出現備份檔。</li>
         <li>新增一筆紀錄，確認 Drive 備份自動更新。</li>
+        <li>等授權超過一小時後再新增一筆，確認會自動重連；若失敗，畫面顯示待備份，按「連接並補傳待備份」後自動上傳。</li>
         <li>清除本機資料後，從 Drive 還原。</li>
       </ol>
     </section>

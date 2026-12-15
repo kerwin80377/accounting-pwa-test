@@ -17,7 +17,6 @@ const importInput = document.querySelector("#importInput");
 const clearButton = document.querySelector("#clearButton");
 const driveClientIdInput = document.querySelector("#driveClientIdInput");
 const driveConnectButton = document.querySelector("#driveConnectButton");
-const driveUploadButton = document.querySelector("#driveUploadButton");
 const driveRestoreButton = document.querySelector("#driveRestoreButton");
 const driveDisconnectButton = document.querySelector("#driveDisconnectButton");
 const driveStatus = document.querySelector("#driveStatus");
@@ -280,6 +279,7 @@ importInput.addEventListener("change", async () => {
 clearButton.addEventListener("click", async () => {
   if (!confirm("確定要清除全部測試資料嗎？Drive 備份會保留，不會被空資料覆蓋。")) return;
   await clearEntries();
+  clearDrivePending();
   message.textContent = "本機測試資料已清除，Drive 備份保留。";
   await render();
 });
@@ -298,6 +298,45 @@ function saveDriveSettings(settings) {
 
 function setDriveStatus(text) {
   driveStatus.textContent = text;
+}
+
+function refreshDriveConnectButton() {
+  const settings = loadDriveSettings();
+  driveConnectButton.textContent = settings.pendingBackup
+    ? "連接並補傳待備份"
+    : "連接 Google Drive";
+}
+
+function markDrivePending() {
+  const settings = loadDriveSettings();
+  if (!settings.connected) return;
+  saveDriveSettings({
+    ...settings,
+    pendingBackup: true,
+    pendingSince: settings.pendingSince || new Date().toISOString(),
+    pendingChangeCount: Number(settings.pendingChangeCount || 0) + 1,
+  });
+  refreshDriveConnectButton();
+}
+
+function clearDrivePending(extra = {}) {
+  saveDriveSettings({
+    ...loadDriveSettings(),
+    ...extra,
+    pendingBackup: false,
+    pendingSince: "",
+    pendingChangeCount: 0,
+    lastAutoReconnectError: "",
+  });
+  refreshDriveConnectButton();
+}
+
+function setDrivePendingStatus(detail = "") {
+  const settings = loadDriveSettings();
+  const count = Number(settings.pendingChangeCount || 0);
+  const countText = count > 0 ? `，有 ${count} 次本機變更待備份` : "";
+  setDriveStatus(`已存到手機，Drive 待備份${countText}。按「連接並補傳待備份」後會自動上傳，不用再按立即上傳。${detail ? ` ${detail}` : ""}`);
+  refreshDriveConnectButton();
 }
 
 function getDriveClientId() {
@@ -350,12 +389,34 @@ async function requestDriveToken(prompt = "") {
   return driveTokenRequest;
 }
 
-async function ensureDriveToken(interactive = false) {
+async function ensureDriveToken(interactive = false, allowAutoReconnect = false) {
   if (driveAccessToken && Date.now() < driveTokenExpiresAt) {
     return driveAccessToken;
   }
-  if (!interactive) return "";
-  return requestDriveToken(loadDriveSettings().connected ? "" : "consent");
+  if (!interactive && !allowAutoReconnect) return "";
+
+  const settings = loadDriveSettings();
+  if (!interactive && allowAutoReconnect) {
+    const lastFailureAt = Date.parse(settings.lastAutoReconnectFailedAt || "");
+    if (!Number.isNaN(lastFailureAt) && Date.now() - lastFailureAt < 10 * 60 * 1000) {
+      return "";
+    }
+    setDriveStatus("已存到手機，正在自動重新連接 Google Drive…");
+  }
+
+  try {
+    return await requestDriveToken(settings.connected ? "" : "consent");
+  } catch (error) {
+    if (!interactive && allowAutoReconnect) {
+      saveDriveSettings({
+        ...loadDriveSettings(),
+        lastAutoReconnectFailedAt: new Date().toISOString(),
+        lastAutoReconnectError: error.message,
+      });
+      return "";
+    }
+    throw error;
+  }
 }
 
 async function driveFetch(path, options = {}) {
@@ -456,13 +517,13 @@ async function findDriveBackupFile(folderId) {
   return existingByName;
 }
 
-async function uploadDriveBackup(interactive = false) {
+async function uploadDriveBackup(interactive = false, allowAutoReconnect = false) {
   const settings = loadDriveSettings();
   if (!settings.connected && !interactive) return false;
 
-  const token = await ensureDriveToken(interactive);
+  const token = await ensureDriveToken(interactive, allowAutoReconnect);
   if (!token) {
-    setDriveStatus("Drive 已設定，但授權已過期；按「連接 Google Drive」恢復後會自動上傳。");
+    setDrivePendingStatus();
     return false;
   }
 
@@ -501,13 +562,13 @@ async function uploadDriveBackup(interactive = false) {
     }
 
     const uploadedAt = new Date().toISOString();
-    saveDriveSettings({
-      ...loadDriveSettings(),
+    clearDrivePending({
       connected: true,
       clientId: getDriveClientId(),
       folderId: folder.id,
       fileId: file.id,
       lastUploadedAt: uploadedAt,
+      lastAutoReconnectFailedAt: "",
     });
     setDriveStatus(`已自動備份到 Drive「${DRIVE_FOLDER_NAME}/${DRIVE_FILE_NAME}」，共 ${payload.entries.length} 筆，${formatTime(uploadedAt)}。`);
     return true;
@@ -523,10 +584,11 @@ async function uploadDriveBackup(interactive = false) {
 function scheduleDriveUpload() {
   const settings = loadDriveSettings();
   if (!settings.connected) return;
+  markDrivePending();
   clearTimeout(driveUploadTimer);
   driveUploadTimer = setTimeout(() => {
-    uploadDriveBackup(false).catch((error) => {
-      setDriveStatus(`Drive 自動備份失敗：${error.message}`);
+    uploadDriveBackup(false, true).catch((error) => {
+      setDrivePendingStatus(`自動備份失敗：${error.message}`);
     });
   }, 800);
 }
@@ -539,7 +601,13 @@ async function connectDrive() {
     setDriveStatus("正在開啟 Google 授權…");
     await requestDriveToken(loadDriveSettings().connected ? "" : "consent");
   }
-  saveDriveSettings({ ...loadDriveSettings(), connected: true, clientId });
+  saveDriveSettings({
+    ...loadDriveSettings(),
+    connected: true,
+    clientId,
+    lastAutoReconnectFailedAt: "",
+    lastAutoReconnectError: "",
+  });
   await uploadDriveBackup(false);
 }
 
@@ -557,6 +625,7 @@ async function restoreFromDrive() {
   if (!confirm(`確定用 Drive 備份取代本機資料嗎？將還原 ${entries.length} 筆。`)) return;
 
   await replaceEntries(entries);
+  clearDrivePending({ connected: true, clientId: getDriveClientId() });
   await render();
   message.textContent = skipped > 0
     ? `已從 Drive 還原 ${entries.length} 筆，略過 ${skipped} 筆無效紀錄。`
@@ -576,14 +645,6 @@ driveConnectButton.addEventListener("click", async () => {
   }
 });
 
-driveUploadButton.addEventListener("click", async () => {
-  try {
-    await connectDrive();
-  } catch (error) {
-    setDriveStatus(`Drive 上傳失敗：${error.message}`);
-  }
-});
-
 driveRestoreButton.addEventListener("click", async () => {
   try {
     if (!getDriveClientId()) throw new Error("請先填 OAuth Client ID");
@@ -599,6 +660,7 @@ driveDisconnectButton.addEventListener("click", async () => {
   driveAccessToken = "";
   driveTokenExpiresAt = 0;
   saveDriveSettings({ ...loadDriveSettings(), connected: false });
+  refreshDriveConnectButton();
   setDriveStatus("已中斷 Google Drive 連接；Drive 裡的備份檔保留。");
   if (token && window.google?.accounts?.oauth2?.revoke) {
     window.google.accounts.oauth2.revoke(token, () => {});
@@ -615,10 +677,13 @@ async function init() {
   updateNetworkStatus();
   const driveSettings = loadDriveSettings();
   driveClientIdInput.value = driveSettings.clientId || "";
-  if (driveSettings.connected) {
+  refreshDriveConnectButton();
+  if (driveSettings.connected && driveSettings.pendingBackup) {
+    setDrivePendingStatus();
+  } else if (driveSettings.connected) {
     setDriveStatus(driveSettings.lastUploadedAt
-      ? `Drive 已設定，上次備份 ${formatTime(driveSettings.lastUploadedAt)}；按「連接 Google Drive」恢復授權後，資料變更會自動上傳。`
-      : "Drive 已設定；按「連接 Google Drive」恢復授權後，資料變更會自動上傳。");
+      ? `Drive 已設定，上次備份 ${formatTime(driveSettings.lastUploadedAt)}；新增紀錄後會先存手機，再自動嘗試重新連接並上傳。`
+      : "Drive 已設定；新增紀錄後會先存手機，再自動嘗試重新連接並上傳。");
   }
 
   try {
