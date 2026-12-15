@@ -187,6 +187,10 @@ button:active { transform: translateY(1px); }
 
 .danger { color: var(--danger); }
 
+.card > label {
+  margin-top: 16px;
+}
+
 .checklist ol {
   margin: 0;
   padding-left: 1.4em;

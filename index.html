@@ -56,6 +56,22 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="driveTitle">
+      <h2 id="driveTitle">Google Drive 自動備份</h2>
+      <p class="empty">第一次先填 Google Cloud 的 OAuth Client ID，再連接 Drive。授權範圍只限這個 PWA 建立或開啟的檔案，備份會上傳到「收支管理 PWA 測試備份」資料夾。</p>
+      <label>
+        OAuth Client ID
+        <input id="driveClientIdInput" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+      <div class="actions">
+        <button id="driveConnectButton" class="primary" type="button">連接 Google Drive</button>
+        <button id="driveUploadButton" type="button">立即上傳備份</button>
+        <button id="driveRestoreButton" type="button">從 Drive 還原</button>
+        <button id="driveDisconnectButton" type="button">中斷連接</button>
+      </div>
+      <p id="driveStatus" class="message" role="status" aria-live="polite">尚未連接 Google Drive。</p>
+    </section>
+
     <section class="card checklist" aria-labelledby="checkTitle">
       <h2 id="checkTitle">測試順序</h2>
       <ol>
@@ -67,9 +83,13 @@
         <li>匯出 JSON，確認能儲存或分享檔案。</li>
         <li>清除全部測試資料，確認清單變成 0 筆。</li>
         <li>匯入剛才的 JSON，確認紀錄完整還原。</li>
+        <li>填 OAuth Client ID，連接 Google Drive，確認指定資料夾出現備份檔。</li>
+        <li>新增一筆紀錄，確認 Drive 備份自動更新。</li>
+        <li>清除本機資料後，從 Drive 還原。</li>
       </ol>
     </section>
   </main>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
